@@ -2,8 +2,9 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [react()],
-  // For GitHub Pages - update 'auto-docs' to your repo name
-  base: process.env.NODE_ENV === 'production' ? '/auto-docs/' : '/',
-})
+  // GitHub Pages: base precisa bater com o nome do repo (case-sensitive)
+  // https://zeusnetai.github.io/Auto_Docs/
+  base: command === 'build' ? '/Auto_Docs/' : '/',
+}))
