@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import ModelsPage from './pages/ModelsPage';
 import ConfigureFieldsPage from './pages/ConfigureFieldsPage';
@@ -7,7 +7,7 @@ import ExportImportPage from './pages/ExportImportPage';
 
 function App() {
     return (
-        <BrowserRouter basename={import.meta.env.BASE_URL}>
+        <HashRouter>
             <Routes>
                 <Route path="/" element={<Layout />}>
                     <Route index element={<Navigate to="/models" replace />} />
@@ -17,7 +17,7 @@ function App() {
                     <Route path="backup" element={<ExportImportPage />} />
                 </Route>
             </Routes>
-        </BrowserRouter>
+        </HashRouter>
     );
 }
 
