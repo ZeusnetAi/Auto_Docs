@@ -8,51 +8,60 @@ import { FormData } from '../types';
  * Handles Word's XML fragmentation by concatenating all w:t elements.
  */
 export async function extractPlaceholders(file: File | Blob): Promise<string[]> {
-    const arrayBuffer = await file.arrayBuffer();
-    const zip = new PizZip(arrayBuffer);
+    try {
+        const arrayBuffer = await file.arrayBuffer();
+        const zip = new PizZip(arrayBuffer);
 
-    // Get the main document XML
-    const documentXml = zip.file('word/document.xml');
-    if (!documentXml) {
-        throw new Error('Arquivo DOCX inválido: document.xml não encontrado');
-    }
+        // Get the main document XML
+        const documentXml = zip.file('word/document.xml');
+        if (!documentXml) {
+            throw new Error('Arquivo DOCX inválido: document.xml não encontrado');
+        }
 
-    const xmlContent = documentXml.asText();
+        const xmlContent = documentXml.asText();
 
-    // Strategy: Extract text from all paragraphs, concatenating w:t elements
-    // This handles cases where Word splits text across multiple runs
-    const placeholders = new Set<string>();
+        // Strategy: Extract text from all paragraphs, concatenating w:t elements
+        // This handles cases where Word splits text across multiple runs
+        const placeholders = new Set<string>();
 
-    // First, try direct extraction with regex on the full XML
-    // Remove XML tags to get clean text, then find placeholders
-    const textContent = extractTextFromXml(xmlContent);
+        // First, try direct extraction with regex on the full XML
+        // Remove XML tags to get clean text, then find placeholders
+        const textContent = extractTextFromXml(xmlContent);
 
-    // Match placeholders: {{key}} where key is alphanumeric with underscores
-    const regex = /\{\{([a-zA-Z0-9_]+)\}\}/g;
-    let match;
+        // Match placeholders: {{key}} where key is alphanumeric with underscores
+        const regex = /\{\{([a-zA-Z0-9_]+)\}\}/g;
+        let match;
 
-    while ((match = regex.exec(textContent)) !== null) {
-        placeholders.add(match[1]);
-    }
+        while ((match = regex.exec(textContent)) !== null) {
+            placeholders.add(match[1]);
+        }
 
-    // Also check headers and footers
-    const headerFooterFiles = [
-        'word/header1.xml', 'word/header2.xml', 'word/header3.xml',
-        'word/footer1.xml', 'word/footer2.xml', 'word/footer3.xml'
-    ];
+        // Also check headers and footers
+        const headerFooterFiles = [
+            'word/header1.xml', 'word/header2.xml', 'word/header3.xml',
+            'word/footer1.xml', 'word/footer2.xml', 'word/footer3.xml'
+        ];
 
-    for (const fileName of headerFooterFiles) {
-        const xmlFile = zip.file(fileName);
-        if (xmlFile) {
-            const content = extractTextFromXml(xmlFile.asText());
-            let m;
-            while ((m = regex.exec(content)) !== null) {
-                placeholders.add(m[1]);
+        for (const fileName of headerFooterFiles) {
+            const xmlFile = zip.file(fileName);
+            if (xmlFile) {
+                const content = extractTextFromXml(xmlFile.asText());
+                let m;
+                // Reset regex index
+                regex.lastIndex = 0;
+                while ((m = regex.exec(content)) !== null) {
+                    placeholders.add(m[1]);
+                }
             }
         }
-    }
 
-    return Array.from(placeholders).sort();
+        return Array.from(placeholders).sort();
+    } catch (error) {
+        if (error instanceof Error) {
+            throw new Error(`Erro ao processar arquivo DOCX: ${error.message}`);
+        }
+        throw new Error('Erro desconhecido ao processar arquivo DOCX');
+    }
 }
 
 /**

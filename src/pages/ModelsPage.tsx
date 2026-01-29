@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Template, CATEGORIES, FieldConfig } from '../types';
 import { getTemplates, saveTemplate, deleteTemplate, generateId } from '../services/storage';
@@ -17,6 +17,8 @@ function ModelsPage() {
     const [newCategory, setNewCategory] = useState<string>(CATEGORIES[0]);
     const [newFile, setNewFile] = useState<File | null>(null);
     const [uploading, setUploading] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [isDragging, setIsDragging] = useState(false);
 
     useEffect(() => {
         loadTemplates();
@@ -41,10 +43,26 @@ function ModelsPage() {
             return;
         }
 
+        // Validate file size (10MB max)
+        const maxSize = 10 * 1024 * 1024; // 10MB
+        if (newFile.size > maxSize) {
+            setError('O arquivo é muito grande. Tamanho máximo: 10MB');
+            return;
+        }
+
+        // Validate file type
+        if (!newFile.name.toLowerCase().endsWith('.docx')) {
+            setError('Por favor, selecione um arquivo .docx válido');
+            return;
+        }
+
         setUploading(true);
         setError(null);
 
         try {
+            // Use setTimeout to allow UI to update before heavy processing
+            await new Promise(resolve => setTimeout(resolve, 100));
+
             // Extract placeholders from the DOCX
             const detectedKeys = await extractPlaceholders(newFile);
 
@@ -225,10 +243,68 @@ function ModelsPage() {
                                 <input
                                     type="file"
                                     accept=".docx"
-                                    onChange={e => setNewFile(e.target.files?.[0] || null)}
-                                    required
+                                    ref={fileInputRef}
+                                    style={{ display: 'none' }}
+                                    onChange={e => {
+                                        const file = e.target.files?.[0];
+                                        if (file) setNewFile(file);
+                                    }}
                                 />
-                                <small>
+                                <div
+                                    className={`file-drop-zone ${isDragging ? 'dragging' : ''} ${newFile ? 'has-file' : ''}`}
+                                    onClick={() => fileInputRef.current?.click()}
+                                    onDragOver={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        setIsDragging(true);
+                                    }}
+                                    onDragLeave={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        setIsDragging(false);
+                                    }}
+                                    onDrop={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        setIsDragging(false);
+                                        const file = e.dataTransfer.files?.[0];
+                                        if (file && file.name.toLowerCase().endsWith('.docx')) {
+                                            setNewFile(file);
+                                        } else if (file) {
+                                            setError('Por favor, selecione um arquivo .docx válido');
+                                        }
+                                    }}
+                                    style={{
+                                        border: `2px dashed ${isDragging ? '#3498db' : newFile ? '#2ecc71' : '#95a5a6'}`,
+                                        borderRadius: '8px',
+                                        padding: '24px',
+                                        textAlign: 'center',
+                                        cursor: 'pointer',
+                                        backgroundColor: isDragging ? 'rgba(52, 152, 219, 0.1)' : newFile ? 'rgba(46, 204, 113, 0.1)' : 'rgba(0, 0, 0, 0.02)',
+                                        transition: 'all 0.2s ease'
+                                    }}
+                                >
+                                    {newFile ? (
+                                        <div>
+                                            <span style={{ fontSize: '24px' }}>📎</span>
+                                            <div style={{ marginTop: '8px', fontWeight: 500 }}>{newFile.name}</div>
+                                            <div style={{ fontSize: '12px', color: '#95a5a6' }}>
+                                                ({(newFile.size / 1024).toFixed(2)} KB) - Clique para trocar
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div>
+                                            <span style={{ fontSize: '32px' }}>📂</span>
+                                            <div style={{ marginTop: '8px' }}>
+                                                <strong>Clique para selecionar</strong> ou arraste o arquivo aqui
+                                            </div>
+                                            <div style={{ fontSize: '12px', color: '#95a5a6', marginTop: '4px' }}>
+                                                Apenas arquivos .docx
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                                <small style={{ display: 'block', marginTop: '8px' }}>
                                     O arquivo deve conter placeholders no formato {'{{campo}}'}.
                                     Use apenas letras, números e underscore nos nomes.
                                 </small>
